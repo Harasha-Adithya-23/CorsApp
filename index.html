@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CorbettMap</title>
+<meta name="description" content="Electric-vehicle navigation for Uttarakhand">
+<meta name="theme-color" content="#0f4a38">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CorbettMap">
+<link rel="stylesheet" href="leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg hidden><defs>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M8 20V5M4.5 8.5L8 5l3.5 3.5M16 4v15M12.5 15.5L16 19l3.5-3.5"/></symbol>
+  <symbol id="i-here" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22"/></symbol>
+  <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5"/></symbol>
+  <symbol id="i-car" viewBox="0 0 24 24"><path d="M4 16v-4l2-5h12l2 5v4zM4 12h16M6 16v2.5M18 16v2.5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3L6 13.5h5L10 21l8-11h-5z"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 4l9 5-9 5-9-5zM3 14l9 5 9-5"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 10l5 5M21 10l-5 5"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8" fill="currentColor"/></symbol>
+  <symbol id="i-rain" viewBox="0 0 24 24"><path d="M7 15a4 4 0 0 1 .4-8 5.5 5.5 0 0 1 10.4 1.5A3.3 3.3 0 0 1 17.5 15zM8.5 18l-1 2.5M12.5 18l-1 2.5M16.5 18l-1 2.5"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.5v.5"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M12 8v6M9.5 11.5L12 14l2.5-2.5"/></symbol>
+</defs></svg>
+
+<main id="map" aria-label="Map"></main>
+
+<section id="search" class="card">
+  <form id="trip" autocomplete="off">
+    <button type="button" class="ic" id="menu" aria-label="Open menu"><svg><use href="#i-menu"/></svg></button>
+    <div id="ends">
+      <div class="field" id="from-f"><input id="from" placeholder="Starting point" aria-label="Starting point"><ul class="sugg" id="from-s"></ul></div>
+      <div class="field"><input id="to" placeholder="Where to?" aria-label="Destination"><ul class="sugg" id="to-s"></ul></div>
+    </div>
+    <div id="side">
+      <button type="button" class="ic" id="mic" aria-label="Speak to CorbettMap"><svg><use href="#i-mic"/></svg></button>
+      <button type="button" class="ic" id="swap" aria-label="Swap start and destination"><svg><use href="#i-swap"/></svg></button>
+    </div>
+  </form>
+  <div id="chips">
+    <button type="button" data-open="vehicle"><svg><use href="#i-car"/></svg><span id="chip-ev"></span></button>
+    <button type="button" data-open="time"><svg><use href="#i-clock"/></svg><span id="chip-time"></span></button>
+  </div>
+</section>
+
+<section id="sheet" class="card" hidden>
+  <button type="button" id="grip" aria-label="Show more or less"></button>
+  <div id="trip-out" aria-live="polite"></div>
+</section>
+
+<div id="fabs"><button type="button" class="ic card" id="here" aria-label="Show my location"><svg><use href="#i-here"/></svg></button></div>
+<div id="toast" role="status" hidden></div>
+
+<section id="turn" hidden><strong id="d-step"></strong><span id="d-next"></span></section>
+<section id="bar" class="card" hidden>
+  <div><strong id="d-eta"></strong><span id="d-meta"></span></div>
+  <button type="button" class="ic" id="d-voice" aria-label="Turn voice off"><svg><use href="#i-sound"/></svg></button>
+  <button type="button" id="d-stop">End</button>
+</section>
+
+<div id="shade" hidden></div>
+<aside id="drawer" aria-label="Menu" hidden>
+  <div class="dhead"><button type="button" class="ic" id="dback" aria-label="Back to menu"><svg><use href="#i-back"/></svg></button><img src="icon-192.png" alt="" id="dlogo"><b id="dtitle">CorbettMap</b><button type="button" class="ic" id="dclose" aria-label="Close menu"><svg><use href="#i-x"/></svg></button></div>
+  <nav id="items">
+    <button type="button" data-go="trip"><svg><use href="#i-route"/></svg><span>Plan a trip</span></button>
+    <button type="button" data-open="vehicle"><svg><use href="#i-car"/></svg><span>My vehicle<small id="m-ev"></small></span></button>
+    <button type="button" data-open="time"><svg><use href="#i-clock"/></svg><span>Leaving time<small id="m-time"></small></span></button>
+    <button type="button" data-go="near"><svg><use href="#i-bolt"/></svg><span>Nearest chargers</span></button>
+    <button type="button" data-open="layers"><svg><use href="#i-layers"/></svg><span>Map layers</span></button>
+    <button type="button" data-open="voice"><svg><use href="#i-sound"/></svg><span>Voice<small id="m-voice"></small></span></button>
+    <hr>
+    <button type="button" data-go="pos"><svg><use href="#i-target"/></svg><span>Centimetre positioning<small>CORS accuracy, measured</small></span></button>
+    <button type="button" data-go="net"><svg><use href="#i-rain"/></svg><span>Stations and rain forecast<small>15 CORS stations</small></span></button>
+    <hr>
+    <button type="button" data-open="install"><svg><use href="#i-phone"/></svg><span>Install on your phone</span></button>
+    <button type="button" data-open="about"><svg><use href="#i-info"/></svg><span>About and data sources</span></button>
+  </nav>
+  <div class="panel" id="p-vehicle" data-title="My vehicle" hidden>
+    <label class="switch"><input type="checkbox" id="ev-on"><span>Plan charging stops</span></label>
+    <div id="ev-more">
+      <div class="seg" id="ev-kinds" role="radiogroup" aria-label="Vehicle"></div>
+      <select id="ev-kind" hidden></select>
+      <label for="ev-range">Range on a full charge, flat road <output id="ev-range-o"></output></label><input type="range" id="ev-range" step="5">
+      <label for="ev-charge">Battery now <output id="ev-charge-o"></output></label><input type="range" id="ev-charge" min="10" max="100" step="5" value="90">
+      <label class="switch"><input type="checkbox" id="ev-sock"><span>Also use wall sockets in towns</span></label>
+      <p class="hint" id="ev-note"></p>
+    </div>
+  </div>
+  <div class="panel" id="p-time" data-title="Leaving time" hidden>
+    <label for="date">Date</label><input type="date" id="date">
+    <label for="time">Time (IST)</label><input type="time" id="time">
+    <button type="button" class="go alt" id="now">Leave now</button>
+    <p class="hint" id="source" role="status"></p>
+  </div>
+  <div class="panel" id="p-layers" data-title="Map layers" hidden>
+    <label class="switch"><input type="checkbox" id="ch-on" checked><span id="ch-text">Charging stations</span></label>
+    <label class="switch"><input type="checkbox" id="rain-on" checked><span>Rain on the roads</span></label>
+    <label class="switch"><input type="checkbox" id="st-on"><span>CORS stations</span></label>
+    <h2>Chance of rain, next 3 h</h2><div class="ramp"></div><div class="ends"><span>0%</span><span>50%</span><span>100%</span></div>
+  </div>
+  <div class="panel" id="p-voice" data-title="Voice" hidden>
+    <label class="switch"><input type="checkbox" id="v-on" checked><span>Speak directions</span></label>
+    <label for="v-lang">Language for directions</label><select id="v-lang"><option value="en">English</option><option value="hi">हिन्दी</option></select>
+    <button type="button" class="go alt" id="v-test">Play a sample</button>
+    <p class="hint" id="v-note"></p>
+    <h2>Things you can say</h2><ul class="says"><li>Go to Nainital</li><li>From Haridwar to Joshimath</li><li>Find the nearest charger</li><li>Will it rain?</li><li>Start, or stop</li></ul>
+    <p class="hint">Commands are in English. Your browser's speech service turns your voice into text, which may mean sending the recording to its maker.</p>
+  </div>
+  <div class="panel" id="p-install" data-title="Install on your phone" hidden>
+    <button type="button" class="go" id="install" hidden>Install CorbettMap</button>
+    <h2>Android</h2><p>Open this page in Chrome, tap the three dots, then <b>Add to Home screen</b> or <b>Install app</b>.</p>
+    <h2>iPhone</h2><p>Open this page in Safari, tap <b>Share</b>, then <b>Add to Home Screen</b>.</p>
+    <p class="hint">The page must come from a secure (https) address for installing, location and voice to work on a phone.</p>
+  </div>
+  <div class="panel" id="p-about" data-title="About" hidden>
+    <p>CorbettMap plans electric trips in Uttarakhand. It includes hills, charging stops and rain, and shows centimetre positioning from Survey of India CORS data.</p>
+    <p id="net-size"></p>
+    <h2>What to know</h2><ul class="says"><li>Your phone's own location is good to a few metres. The centimetre results come from survey receivers.</li><li>The app cannot tell if a charger is working or busy.</li><li>Battery use is estimated from typical vehicles.</li></ul>
+    <p id="privacy" hidden>Trips are planned on this device, so your start, destination and searches are not sent to us. Weather comes from Open-Meteo and map pictures from OpenStreetMap, which see your internet address. Voice input may use your browser’s speech service.</p>
+    <h2>Data</h2><p class="hint">Survey of India CORS data, July 2026. OpenStreetMap contributors. Public charging station list EV_PCS_Data_29277 and Open Charge Map. AWS Terrain Tiles. Open-Meteo and ERA5. IGS orbits. RTKLIB.</p>
+  </div>
+</aside>
+
+<section class="page" id="pos" hidden>
+  <div class="phead"><button type="button" class="ic" data-go="trip" aria-label="Back to map"><svg><use href="#i-back"/></svg></button><b>Centimetre positioning</b></div>
+  <div class="cols"><div class="left">
+    <p class="hint" id="pos-note">Unpacks the raw station files and solves each position on its own, as for a moving vehicle. The rover is a station with a known location, so the error is measured.</p>
+    <form id="fix">
+      <div class="row"><div><label for="rover">Rover</label><select id="rover"></select></div><div><label for="base">Correction station</label><select id="base"></select></div></div>
+      <div class="row three"><div><label for="day">Day</label><select id="day"></select></div><div><label for="start">Start (IST)</label><select id="start"></select></div><div><label for="hrs">Length</label><select id="hrs"><option value="1">1 h</option><option value="2" selected>2 h</option><option value="3">3 h</option><option value="6">6 h</option></select></div></div>
+      <button class="go" id="run">Compute position</button>
+    </form>
+    <p id="status" role="status"></p><div id="bench"></div>
+  </div><div id="lab"></div></div>
+</section>
+
+<section class="page" id="net" hidden>
+  <div class="phead"><button type="button" class="ic" data-go="trip" aria-label="Back to map"><svg><use href="#i-back"/></svg></button><b>Stations and rain forecast</b></div>
+  <div class="cols even"><div id="station"></div><div id="stations"></div></div>
+</section>
+
+<dialog id="talk">
+  <button type="button" class="ic" id="t-close" aria-label="Close"><svg><use href="#i-x"/></svg></button>
+  <button type="button" id="t-mic" aria-label="Listen again"><svg><use href="#i-mic"/></svg></button>
+  <p id="t-state"></p>
+  <form id="t-form"><input id="t-text" placeholder="Or type it, e.g. Go to Nainital" aria-label="Type a command"><button class="go">Go</button></form>
+</dialog>
+<div id="tip" hidden></div>
+<script src="local.js"></script>
+<script src="leaflet.js"></script>
+<script src="app.js" defer></script>
+<script src="guide.js" defer></script>
+</body>
+</html>
