@@ -7,6 +7,7 @@ Licence notes were checked on 26 December 2026. "To confirm" means the terms wer
 |---|---|---|
 | Survey of India CORS data, 1-31 July 2026 | Positions, water vapour | Supplied for the hackathon. A sample of one morning is in the package; use it only as the hackathon rules allow |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) | Roads, places, border, background map | ODbL 1.0, "© OpenStreetMap contributors" |
+| [Overture Maps Places](https://docs.overturemaps.org/attribution/), release 2026-12-16 | Shops, businesses, landmarks and colony names in the search box | CDLA-Permissive-2.0 for most sources, Apache 2.0 for Foursquare. Credit: Overture Maps Foundation, Meta, Microsoft, Foursquare, AllThePlaces and others |
 | Public list `EV_PCS_Data_29277`, repaired by [india-ev-charger-map](https://github.com/anandparwatikar/india-ev-charger-map) | Charging stations | **To confirm:** the repository has no licence file |
 | [Open Charge Map](https://openchargemap.org) | Charging stations (14 records near the state) | [CC BY 4.0 for user-submitted data](https://beta.openchargemap.org/about/terms); imported records keep their provider's terms |
 | [Char Dham charging report](https://www.kedarnathblog.com/news/char-dham-yatra-route-echarging-stations) | Names of 17 towns with chargers | Facts only, credited; positions are approximate |

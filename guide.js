@@ -182,22 +182,36 @@ $('#d-stop').onclick = () => { stopDrive(); if (trip) drawTrip(true); };
 const Rec = window.SpeechRecognition ?? window.webkitSpeechRecognition;
 let rec;
 const told = t => { $('#t-state').textContent = t; say(t, null, true); };
-function listen() {
+// Some browsers have no speech service, or offer one that never answers. The phone's keyboard can always listen instead.
+const touch = matchMedia('(pointer: coarse)').matches;
+const noEar = why => { $('#talk').classList.remove('live'); $('#t-state').textContent = `${why} ${touch ? 'Tap the box below and use the microphone on your keyboard.' : 'Open this page in Chrome or Edge, or type below.'}`; $('#t-text').focus(); };
+function listen(lang) {
   window.speechSynthesis?.cancel();
-  if (!Rec) { $('#t-state').textContent = 'This browser cannot listen. Type what you want instead.'; $('#t-text').focus(); return; }
-  rec?.abort(); const r = rec = new Rec(); r.lang = 'en-IN'; r.interimResults = true;
-  let text = '';
+  if (typeof lang !== 'string') lang = 'en-IN';
+  if (!Rec) return noEar('This browser cannot listen.');
+  rec?.abort(); const r = rec = new Rec(); r.lang = lang; r.interimResults = true;
+  let text = '', again = false;
+  const slow = setTimeout(() => { if (rec === r && !$('#talk').classList.contains('live')) $('#t-state').textContent = 'Waiting for the microphone. Allow it if your phone asks.'; }, 1500);
+  $('#t-state').textContent = 'Starting the microphone';
   r.onstart = () => { $('#talk').classList.add('live'); $('#t-state').textContent = 'Listening. Say “Go to Nainital”.'; };
   r.onresult = e => { text = [...e.results].map(x => x[0].transcript).join(' '); $('#t-state').textContent = text; };
-  r.onerror = e => { if (e.error !== 'aborted') $('#t-state').textContent = e.error === 'not-allowed' ? 'The microphone is blocked. Allow it, or type below.' : e.error === 'no-speech' ? 'I did not hear anything. Tap the microphone to try again.' : 'Listening is not available here. Type what you want instead.'; };
-  r.onend = () => { if (rec !== r) return; $('#talk').classList.remove('live'); if (text) command(text); };
-  try { r.start(); } catch { $('#t-state').textContent = 'Listening is not available here. Type what you want instead.'; }
+  r.onerror = ({error: e}) => {
+    if (e === 'aborted' || rec !== r) return;
+    if (e === 'no-speech') $('#t-state').textContent = 'I did not hear anything. Tap the microphone to try again.';
+    else if (e === 'not-allowed') noEar('The microphone is blocked. Allow it for this page in the browser or phone settings.');
+    else if (e === 'audio-capture') noEar('No microphone was found.');
+    else if (lang === 'en-IN' && !window.Corbett) again = true;  // the Indian English voice may be missing: try the common one
+    else if (e === 'network') noEar(navigator.onLine ? 'The speech service of this browser did not answer.' : 'Voice needs the internet.');
+    else noEar('This phone or browser has no speech service.');
+  };
+  r.onend = () => { clearTimeout(slow); if (rec !== r) return; $('#talk').classList.remove('live'); if (again) listen('en-US'); else if (text) command(text); };
+  try { r.start(); } catch { noEar('Listening could not start.'); }
 }
 $('#mic').onclick = () => { $('#t-text').value = ''; $('#talk').showModal(); listen(); };
-$('#t-mic').onclick = listen; $('#t-close').onclick = () => $('#talk').close();
+$('#t-mic').onclick = () => listen(); $('#t-close').onclick = () => $('#talk').close();
 $('#talk').onclose = () => { const r = rec; rec = null; r?.abort(); $('#talk').classList.remove('live'); };
 $('#t-form').onsubmit = e => { e.preventDefault(); const t = $('#t-text').value.trim(); if (t) { const r = rec; rec = null; r?.abort(); command(t); } };
-async function find(q) { const p = (await api('/api/places?q=' + encodeURIComponent(q)).catch(() => []))[0]; if (!p) told(`I could not find ${q} in Uttarakhand.`); return p; }
+async function find(q) { const p = (await findPlaces(q, ends.from))[0]; if (!p) told(`I could not find ${q} in Uttarakhand.`); return p; }
 function summary() {
   if (!trip) return $('#trip-out').querySelector('.advice, .err')?.innerText.replace(/\n+/g, '. ') ?? 'I could not find a route.';
   const r = trip.fastest, e = trip.ev, n = e?.stops.length;

@@ -1,6 +1,6 @@
 /* Loads the calculation engine and answers the app's own requests with it, so no server is needed. Runs before app.js. */
 (() => {
-  const FILES = {start: 'start.9d887c6128.bin', map: 'map.bac6133371.bin'}, SIZE = +'12698597';
+  const FILES = {start: 'start.f3c706d7f5.bin', map: 'map.bac6133371.bin'}, SIZE = +'12698597';
   const web = window.fetch.bind(window), home = new URL('./', location.href).href, waiting = {}; let last = 0, engine;
   window.CorbettLocal = true;
 

@@ -27,6 +27,9 @@ p{margin:0 0 12px}
 .near .ch .bolt{width:20px;height:20px;border-width:2px;background:var(--ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23fff' d='M13 3 6 13h5l-1 8 8-11h-5z'/%3E%3C/svg%3E") center/14px no-repeat}
 .near .ch.off .bolt{background-color:#8d9992}
 .stop{display:grid;place-items:center;background:var(--ok);color:#fff;border:2px solid #fff;border-radius:50%;font:700 13px/1 "Segoe UI",sans-serif;box-shadow:0 1px 6px #0007}
+.name{white-space:nowrap;cursor:pointer;color:#33413a;font:600 12px/24px "Segoe UI",system-ui,sans-serif;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff,0 0 4px #fff}
+.name:not(.area)::before{content:"";display:inline-block;width:9px;height:9px;margin:0 4px 0 1px;border:2px solid #fff;border-radius:50%;background:#68756e;box-shadow:0 0 2px #0008;vertical-align:-1px}
+.name.area{text-align:center;color:#1c2b25}.name.red{color:#a92b2b}.name.red::before{background:#d13b3b}.name.pink{color:#9a2f68}.name.pink::before{background:#c74a8b}.name.orange{color:#9a5200}.name.orange::before{background:#e07b0c}.name.blue{color:#1f5a9c}.name.blue::before{background:#2f78cc}.name.green{color:#23692f}.name.green::before{background:#35943f}
 .stn span{display:block;font:600 11px/1 "Segoe UI",sans-serif;background:#fff;border:1.5px solid var(--accent);color:var(--accent);border-radius:4px;padding:3px 4px;text-align:center}
 .pin{width:18px!important;height:18px!important;border-radius:50%;border:4px solid #fff;box-shadow:0 1px 5px #0006;background:var(--ink)}
 .pin.b{background:var(--road)}
@@ -46,7 +49,11 @@ p{margin:0 0 12px}
 .sugg{position:absolute;z-index:1200;left:-46px;right:-46px;top:calc(100% + 6px);margin:0;padding:4px;list-style:none;background:#fff;border-radius:12px;box-shadow:0 8px 24px #0d2a1f38}
 .sugg:empty{display:none}
 .sugg li{padding:11px 12px;cursor:pointer;border-radius:8px}.sugg li:hover,.sugg li.on{background:var(--tint)}
-.sugg small{color:var(--mute);float:right}
+.sugg{max-height:min(46dvh,380px);overflow-y:auto;overscroll-behavior:contain}
+.sugg small{color:var(--mute);float:right;margin-left:8px}.sugg li span{display:block;color:var(--mute);font-size:13px}
+.sugg .kinds{display:flex;gap:6px;overflow-x:auto;padding:6px 4px 8px;scrollbar-width:none}.sugg .kinds:hover,.sugg .note:hover{background:none}
+.sugg .kinds button{flex:none;height:34px;padding:0 12px;border:0;border-radius:17px;background:var(--tint);color:var(--accent);font-size:14px;font-weight:600}
+.sugg .note{color:var(--mute);cursor:default}
 #chips{display:flex;gap:6px;padding:4px 4px 2px;overflow:hidden}
 #chips button{display:flex;align-items:center;gap:6px;min-width:0;height:36px;padding:0 12px 0 9px;border:0;border-radius:10px;background:var(--tint);color:var(--accent);font-size:14px;font-weight:600}
 #chips span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#chips svg{width:19px;height:19px;flex:none}

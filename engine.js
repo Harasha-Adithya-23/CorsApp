@@ -477,15 +477,51 @@ function alike(a, b) {
   };
   return 2 * same(0, a.length, 0, b.length) / (a.length + b.length);
 }
-function places(q) {
-  q = q.trim().toLowerCase(); if (q.length < 2) return [];
-  const all = G.json.places, low = p => p.name.toLowerCase(), hit = all.filter(p => low(p).includes(q));
-  if (!hit.length && q.length > 3) {
-    const names = [...new Set(all.map(low))].map(n => [alike(n, q), n]).filter(x => x[0] >= .72).sort((x, y) => y[0] - x[0] || (y[1] > x[1] ? 1 : -1)).slice(0, 4);
-    return names.flatMap(([, n]) => all.filter(p => low(p) === n)).slice(0, 8);
+const plain = t => { const w = t.toLowerCase().replaceAll("'", '').split(/[^a-z0-9]+/).filter(Boolean), k = w.filter(x => !['in', 'near', 'at', 'the', 'of'].includes(x)); return (k.length ? k : w).join(' '); };
+let found;
+function names() {
+  if (found) return found;
+  const j = G.json.search, rank = {city: 0, town: 1, village: 2, Area: 2, Colony: 2, Hamlet: 5, Hospital: 3, Airport: 3, 'Railway station': 3, 'Bus station': 3, University: 3, Mall: 3};
+  const A = j.areas.map(plain), K = j.kinds.map(plain); found = [];
+  j.name.forEach((name, i) => { const low = plain(name), kind = j.kinds[j.kind[i]]; if (low) found.push({out: {name, lat: j.lat[i] / 1e5, lon: j.lon[i] / 1e5, kind, area: j.areas[j.area[i]]}, low, full: `${low} ${A[j.area[i]]}`, hay: ` ${low} ${A[j.area[i]]} ${K[j.kind[i]]}`, rank: rank[kind] ?? 4}); });
+  return found;
+}
+function places(q, lat, lon) {
+  const rows = names(); q = plain(q);
+  if (!q) return rows.filter(r => r.rank < 2).sort((a, b) => a.rank - b.rank).map(r => r.out);
+  if (q.length < 2) return [];
+  const words = q.split(' ').map(w => ' ' + w), Q = ' ' + q, hit = [];
+  const kinds = new Map(G.json.search.kinds.map(k => [plain(k), k])), kind = kinds.get(q) ?? (q.endsWith('s') ? kinds.get(q.slice(0, -1)) : undefined);  // "hotel" or "hotels": all of them, nearest first
+  rows.forEach((r, i) => {
+    const n = ' ' + r.low, ofKind = kind !== undefined && r.out.kind === kind, t = ofKind || n === Q || q === r.full ? 0 : n.startsWith(Q) ? 1 : n.includes(Q) ? 2 : words.every(w => n.includes(w)) ? 3 : n.includes(q) ? 4 : words.every(w => r.hay.includes(w)) ? 5 : 9;
+    if (t < 9) hit.push([t, ofKind ? 0 : r.rank, lat == null || lon == null ? 0 : Math.floor(Math.hypot((r.out.lat - lat) * 111, (r.out.lon - lon) * 96) * 10), r.low.length, i]);
+  });
+  if (!hit.length && q.length > 3) for (const top of [2, 9]) {
+    const sum = s => { const c = {}; for (const x of s) c[x] = (c[x] ?? 0) + 1; return c; }, mine = sum(q);
+    const could = n => { let k = 0; const c = sum(n); for (const x in c) k += Math.min(c[x], mine[x] ?? 0); return 2 * k / (n.length + q.length) >= .72; };
+    const near = [...new Set(rows.filter(r => r.rank <= top).map(r => r.low))].filter(could).map(n => [alike(n, q), n]).filter(x => x[0] >= .72).sort((x, y) => y[0] - x[0] || (y[1] > x[1] ? 1 : -1)).slice(0, 4);
+    if (near.length) return near.flatMap(([, n]) => rows.filter(r => r.low === n && r.rank <= top)).slice(0, 20).map(r => r.out);
   }
-  const rank = p => [low(p).startsWith(q) ? 0 : 1, ['city', 'town', 'village'].indexOf(p.kind), p.name.length];
-  return hit.map(p => [rank(p), p]).sort(([a], [b]) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).slice(0, 8).map(x => x[1]);
+  return hit.sort((a, b) => { for (let k = 0; k < 5; k++) if (a[k] !== b[k]) return a[k] - b[k]; return 0; }).slice(0, 20).map(x => rows[x[4]].out);
+}
+const SHOW = {}, HIDE = ['city', 'town', 'Street', 'Business', 'Charging station', 'Locality'];
+[[13, 'village,Area,Colony'], [14, 'Hospital,Airport,Railway station,Bus station,University,Mall,Attraction,Viewpoint,Waterfall,Lake,Peak'], [15, 'Hamlet,College,Temple,Gurdwara,Mosque,Church,Monastery,Park,Petrol pump,Market,Police,Historic place,Stadium,Cinema,Museum,Government office'],
+  [16, 'Hotel,School,Bank,Restaurant,Cafe,Clinic,Pharmacy,Supermarket,Post office']].forEach(([z, k]) => k.split(',').forEach(x => { SHOW[x] = z; }));
+/* Names to write on the map, the most useful first. */
+function marks(s, w, n, e, z) {
+  if (z < 13 || !((n - s) * (e - w) >= 0 && (n - s) * (e - w) <= .15)) return [];
+  const rows = names(), hit = [];
+  rows.forEach(({out: o, rank}, i) => { if (o.lat > s && o.lat < n && o.lon > w && o.lon < e && !HIDE.includes(o.kind)) { const at = SHOW[o.kind] ?? 17; if (at <= z) hit.push([at, rank, o.name.length, i]); } });
+  return hit.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3]).slice(0, 220).map(x => rows[x[3]].out);
+}
+function nameOf(lat, lon) {
+  let best = 9e9, b = '', area = 9e9, a = '';
+  for (const {out: o, rank} of names()) {
+    const d = Math.hypot((o.lat - lat) * 111000, (o.lon - lon) * 96000);
+    if (d < best) { best = d; b = o.name; }
+    if (d < area && (rank <= 2 || o.kind === 'Hamlet' || o.kind === 'Street')) { area = d; a = o.name; }
+  }
+  return {name: best < 80 ? b : area < 4000 ? `Near ${a}` : `${lat.toFixed(4)}, ${lon.toFixed(4)}`};
 }
 function roads(s, w, n, e, z) {
   if (z < 12 || !((n - s) * (e - w) >= 0 && (n - s) * (e - w) <= (z < 14 ? .5 : .15))) throw new Refuse('Zoom in to load small roads');
@@ -506,7 +542,9 @@ async function answer(path, body) {
   switch (u.pathname) {
     case '/api/init': return {...G.json.init, days: [], examples: Object.fromEntries(Object.entries(G.json.examples).map(([k, v]) => [k, v.ask])), now: istNow(), last: ymd(lastDay()), local: true};
     case '/api/now': return {now: istNow()};
-    case '/api/places': return places(q('q') ?? '');
+    case '/api/places': return places(q('q') ?? '', q('lat') && +q('lat'), q('lon') && +q('lon'));
+    case '/api/marks': return marks(...['s', 'w', 'n', 'e', 'z'].map(k => +q(k)));
+    case '/api/name': return nameOf(+q('lat'), +q('lon'));
     case '/api/position': if (!G.json.examples[body.rover]) throw new Refuse('There is no saved example for that station.'); return {job: body.rover};
     case '/api/rain': return rain(q('when'));
     case '/api/roads': await mapped; return roads(...['s', 'w', 'n', 'e', 'z'].map(k => +q(k)));

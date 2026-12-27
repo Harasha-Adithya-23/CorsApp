@@ -29,7 +29,7 @@ const pins = {};
 
 const map = L.map('map', {preferCanvas: true, zoomControl: false, minZoom: 7, zoomSnap: .5, maxBoundsViscosity: .8}).setView([30.05, 79.1], 8);
 L.control.zoom({position: 'bottomright'}).addTo(map);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 17, attribution: '© OpenStreetMap contributors'}).addTo(map);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap contributors'}).addTo(map);
 map.createPane('mask').style.zIndex = 250;  // over the background map, under the roads
 const roadLayer = L.layerGroup().addTo(map), smallLayer = L.layerGroup().addTo(map), routeLayer = L.layerGroup().addTo(map), chargeLayer = L.layerGroup().addTo(map), stnLayer = L.layerGroup();
 let roadLines = [], smallLines = [];
@@ -59,38 +59,58 @@ function setEnd(k, p) {
   if (p) pins[k] = L.marker([p.lat, p.lon], {icon: L.divIcon({className: 'pin ' + (k === 'to' ? 'b' : '')}), title: p.name}).addTo(map);
   return route();
 }
+const KINDS = ['Hotel', 'Restaurant', 'Hospital', 'Petrol pump', 'Temple', 'Railway station', 'Bank', 'School', 'Viewpoint'];
+let recent = []; try { recent = JSON.parse(localStorage.recent) ?? []; } catch { /* first visit */ }
+const findPlaces = (q, p) => api(`/api/places?q=${encodeURIComponent(q)}${p ? `&lat=${p.lat.toFixed(4)}&lon=${(p.lon ?? p.lng).toFixed(4)}` : ''}`).catch(() => []);
 for (const k of ['from', 'to']) {
   const inp = $('#' + k), ul = $(`#${k}-s`);
-  let items = [], on = 0, timer, seq = 0;
+  let items = [], on = 0, timer, seq = 0, note = '';
   const HERE = {name: 'My location', kind: '', here: true};
-  const draw = () => ul.innerHTML = items.map((p, i) => `<li data-i="${i}" class="${i === on ? 'on' : ''}"><small>${esc(p.kind)}</small>${esc(p.name)}</li>`).join('');
-  const pick = i => { const p = items[i]; items = []; draw(); if (!p) return; inp.blur(); if (p.here) useHere(k); else setEnd(k, p).then(() => { const other = k === 'to' ? 'from' : 'to'; if (!ends[other]) $('#' + other).focus(); }); };
-  inp.onfocus = () => { inp.select(); if (!ends[k] || k === 'from') { items = [HERE]; on = 0; draw(); } };
-  inp.oninput = () => {
-    clearTimeout(timer);
-    timer = setTimeout(async () => {
-      const q = inp.value.trim(), me = ++seq;
-      const st = q.length < 2 ? [] : D.stations.filter(s => s.code.toLowerCase().startsWith(q.toLowerCase())).map(s => ({name: `${s.code} station`, lat: s.lat, lon: s.lon, kind: 'CORS'}));
-      const pl = q.length < 2 ? [] : await api('/api/places?q=' + encodeURIComponent(q)).catch(() => []);
-      if (me !== seq) return;
-      items = q.length < 2 ? [HERE] : [...st, ...pl].slice(0, 8); on = 0; draw();
-    }, 150);
+  const draw = () => {
+    ul.innerHTML = (items[0] === HERE ? `<li class="kinds">${KINDS.map(x => `<button type="button" tabindex="-1">${x}</button>`).join('')}</li>` : '')
+      + items.map((p, i) => `<li data-i="${i}" class="${i === on ? 'on' : ''}"><small>${esc(p.kind && p.kind[0].toUpperCase() + p.kind.slice(1))}</small>${esc(p.name)}${p.area || p.far ? `<span>${esc([p.area, p.far && `${p.far} away`].filter(Boolean).join(', '))}</span>` : ''}</li>`).join('') + (note ? `<li class="note">${note}</li>` : '');
   };
+  const pick = i => {
+    const p = items[i]; items = []; note = ''; draw(); if (!p) return; inp.blur();
+    if (p.here) return useHere(k);
+    recent = [{name: p.name, lat: p.lat, lon: p.lon, kind: p.kind, area: p.area}, ...recent.filter(r => r.name !== p.name || r.lat !== p.lat)].slice(0, 6); try { localStorage.recent = JSON.stringify(recent); } catch { /* private browsing */ }
+    setEnd(k, p).then(() => { const other = k === 'to' ? 'from' : 'to'; if (!ends[other]) { map.setView([p.lat, p.lon], 14); $('#' + other).focus(); } });
+  };
+  const start = async () => { const me = ++seq; note = ''; items = [HERE, ...recent]; on = 0; draw(); const towns = await findPlaces(''); if (me === seq) { items = [HERE, ...recent, ...towns.filter(t => !recent.some(r => r.name === t.name))]; draw(); } };
+  const search = async () => {
+    const q = inp.value.trim(); if (q.length < 2) return start();
+    const me = ++seq, st = D.stations.filter(s => s.code.toLowerCase().startsWith(q.toLowerCase())).map(s => ({name: `${s.code} station`, lat: s.lat, lon: s.lon, kind: 'CORS'}));
+    const other = ends[k === 'to' ? 'from' : 'to'], pl = await findPlaces(q, other ?? (map.getZoom() >= 10 ? map.getCenter() : null));
+    if (me !== seq) return;
+    items = [...st, ...pl.map(p => other ? {...p, far: dist(map.distance([p.lat, p.lon], [other.lat, other.lon]) / 1000)} : p)]; on = 0; note = items.length ? '' : 'Not found. Try a nearby place, or tap the spot on the map.'; draw(); ul.scrollTop = 0;
+  };
+  inp.onfocus = () => { inp.select(); start(); };
+  inp.oninput = () => { clearTimeout(timer); timer = setTimeout(search, 150); };
   inp.onkeydown = e => {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); on = (on + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % (items.length || 1); draw(); }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); on = (on + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % (items.length || 1); draw(); ul.querySelector('.on')?.scrollIntoView({block: 'nearest'}); }
     if (e.key === 'Enter') { e.preventDefault(); pick(on); }
-    if (e.key === 'Escape') { items = []; draw(); }
+    if (e.key === 'Escape') { items = []; note = ''; draw(); }
   };
-  ul.onmousedown = e => { const li = e.target.closest('li'); if (li) { e.preventDefault(); pick(+li.dataset.i); } };
-  inp.onblur = () => { items = []; draw(); seq++; clearTimeout(timer); inp.value = ends[k]?.name ?? ''; };
+  ul.onmousedown = e => {
+    e.preventDefault();
+    const b = e.target.closest('button'), li = e.target.closest('li[data-i]');
+    if (b) { inp.value = b.textContent; search(); } else if (li) pick(+li.dataset.i);
+  };
+  inp.onblur = () => { items = []; note = ''; draw(); seq++; clearTimeout(timer); inp.value = ends[k]?.name ?? ''; };
 }
 $('#trip').onsubmit = e => e.preventDefault();
 $('#swap').onclick = () => { const {from, to} = ends; ends.from = ends.to = null; setEnd('from', to); setEnd('to', from); };
+const POP = () => ({autoPanPaddingTopLeft: phone() ? [10, 165] : [430, 20]});
+/* The little "Start here / Go here" menu. */
+function endMenu(p, head = '') {
+  const d = document.createElement('div'); d.innerHTML = head + (tab === 'nav' ? '<div class="pop"><button data-k="from">Start here</button><button data-k="to">Go here</button></div>' : '');
+  d.querySelectorAll('button').forEach(b => b.onclick = async () => { map.closePopup(); const q = typeof p === 'function' ? await p() : p; setEnd(b.dataset.k, {name: q.name, lat: q.lat, lon: q.lon}); });
+  return d;
+}
 map.on('click', e => {
   if (tab !== 'nav' || driving) return;
-  const d = document.createElement('div'); d.innerHTML = '<div class="pop"><button data-k="from">Start here</button><button data-k="to">Go here</button></div>';
-  d.querySelectorAll('button').forEach(b => b.onclick = () => { map.closePopup(); setEnd(b.dataset.k, {name: `${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)}`, lat: e.latlng.lat, lon: e.latlng.lng}); });
-  map.openPopup(d, e.latlng, {autoPanPaddingTopLeft: phone() ? [10, 165] : [430, 20]});
+  const {lat, lng: lon} = e.latlng;
+  map.openPopup(endMenu(async () => ({lat, lon, name: (await api(`/api/name?lat=${lat}&lon=${lon}`).catch(() => null))?.name ?? `${lat.toFixed(4)}, ${lon.toFixed(4)}`})), e.latlng, POP());
 });
 
 /* ---------- electric trip ---------- */
@@ -212,6 +232,28 @@ async function loadRoads() {
     routeLayer.eachLayer(l => l.bringToFront?.());
   } catch { /* the main roads stay visible; the next move retries */ }
 }
+/* ---------- names on the map ---------- */
+const GROUP = {Hospital: 'red', Clinic: 'red', Pharmacy: 'red', Hotel: 'pink', Restaurant: 'orange', Cafe: 'orange', Mall: 'blue', Market: 'blue', Supermarket: 'blue', Shop: 'blue', Park: 'green', Viewpoint: 'green', Attraction: 'green', Lake: 'green', Peak: 'green', Waterfall: 'green'};
+const AREAS = ['village', 'Area', 'Colony', 'Hamlet'], markLayer = L.layerGroup().addTo(map), pen = document.createElement('canvas').getContext('2d');
+let markSeq = 0, markTimer;
+async function loadMarks() {
+  const z = Math.floor(map.getZoom()), me = ++markSeq;
+  if (z < 13 || !$('#names-on').checked) { markLayer.clearLayers(); return; }
+  const b = map.getBounds(), l = await api(`/api/marks?s=${b.getSouth()}&w=${b.getWest()}&n=${b.getNorth()}&e=${b.getEast()}&z=${z}`).catch(() => null);
+  if (me !== markSeq || !l) return;
+  markLayer.clearLayers(); const taken = []; pen.font = '600 12px "Segoe UI", system-ui, sans-serif';
+  for (const p of l) {
+    const at = map.latLngToContainerPoint([p.lat, p.lon]), place = AREAS.includes(p.kind), text = p.name.length > 26 ? p.name.slice(0, 25) + '…' : p.name, w = pen.measureText(text).width + (place ? 8 : 22);
+    const x = place ? at.x - w / 2 : at.x - 7, box = [x - 5, at.y - 13, x + w + 5, at.y + 13];  // only names that have room
+    if (taken.some(t => t[0] < box[2] && t[2] > box[0] && t[1] < box[3] && t[3] > box[1])) continue;
+    taken.push(box);
+    L.marker([p.lat, p.lon], {title: `${p.name}, ${p.kind}`, zIndexOffset: -900, icon: L.divIcon({className: `name ${place ? 'area' : GROUP[p.kind] ?? ''}`, iconSize: [w, 24], iconAnchor: [place ? w / 2 : 7, 12], html: `<span>${esc(text)}</span>`})})
+      .bindPopup(() => endMenu(p, `<b>${esc(p.name)}</b><p>${esc([p.kind[0].toUpperCase() + p.kind.slice(1), p.area].filter(Boolean).join(', '))}</p>`), POP()).addTo(markLayer);
+    if (taken.length > 60) break;
+  }
+}
+map.on('moveend', () => { clearTimeout(markTimer); if (driving) markLayer.clearLayers(); else markTimer = setTimeout(loadMarks, 150); });
+$('#names-on').onchange = loadMarks;
 map.on('moveend', () => { clearTimeout(roadTimer); if (!driving) roadTimer = setTimeout(loadRoads, 120); });
 
 let routeSeq = 0;
